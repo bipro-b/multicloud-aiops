@@ -1,0 +1,30 @@
+# Sentinel runs once, on the hub (EKS), next to Argo CD.
+name: sentinel
+cloud: aws
+image:
+  repository: ghcr.io/bipro-b/multicloud-aiops/sentinel
+  tag: latest
+port: 8080
+replicaCount: 1   # in-memory incident store; move to Postgres before scaling out
+
+env:
+  ARGOCD_URL: http://argocd-server.argocd.svc
+  LLM_MODEL: anthropic:claude-haiku-5-5
+  PROMETHEUS_URLS: '{"aws":"http://kube-prometheus-stack-prometheus.monitoring.svc:9090"}'
+  SLACK_CHANNEL: "#incidents"
+  DRY_RUN: "false"
+  AUTO_APPROVE: "false"
+  MIN_CONFIDENCE: "0.6"
+secretEnv:   # kubectl -n sentinel create secret generic sentinel-secrets ... (see Makefile: secrets-hub)
+  - { name: ARGOCD_TOKEN, secretName: sentinel-secrets, key: ARGOCD_TOKEN }
+  - { name: ALERT_WEBHOOK_TOKEN, secretName: sentinel-secrets, key: ALERT_WEBHOOK_TOKEN }
+  - { name: ANTHROPIC_API_KEY, secretName: sentinel-secrets, key: ANTHROPIC_API_KEY }
+  - { name: SLACK_BOT_TOKEN, secretName: sentinel-secrets, key: SLACK_BOT_TOKEN }
+  - { name: SLACK_SIGNING_SECRET, secretName: sentinel-secrets, key: SLACK_SIGNING_SECRET }
+
+pdb:
+  enabled: false
+
+ingress:
+  enabled: true
+  host: sentinel.example.com   # public: Slack interactivity + remote Alertmanagers

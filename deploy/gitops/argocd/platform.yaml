@@ -1,0 +1,93 @@
+# Platform add-ons on every registered cluster (label mcaiops=true).
+# One ApplicationSet x 3 clusters x 7 add-ons = 21 Argo CD apps, zero copy-paste.
+# Chart versions are ranges to get you started — pin exact versions (Renovate) once green.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: platform
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - matrix:
+        generators:
+          - clusters:
+              selector:
+                matchLabels:
+                  mcaiops: "true"
+          - list:
+              elements:
+                - { addon: cert-manager, repo: https://charts.jetstack.io, chart: cert-manager, version: ">=1.16.0 <2.0.0", ns: cert-manager, wave: "0" }
+                - { addon: kube-prometheus-stack, repo: https://prometheus-community.github.io/helm-charts, chart: kube-prometheus-stack, version: ">=70.0.0", ns: monitoring, wave: "0" }
+                - { addon: traefik, repo: https://traefik.github.io/charts, chart: traefik, version: ">=37.0.0", ns: traefik, wave: "1" }
+                - { addon: keda, repo: https://kedacore.github.io/charts, chart: keda, version: ">=2.16.0 <3.0.0", ns: keda, wave: "1" }
+                - { addon: argo-rollouts, repo: https://argoproj.github.io/argo-helm, chart: argo-rollouts, version: ">=2.38.0 <3.0.0", ns: argo-rollouts, wave: "1" }
+                - { addon: cloudnative-pg, repo: https://cloudnative-pg.github.io/charts, chart: cloudnative-pg, version: ">=0.23.0", ns: cnpg-system, wave: "1" }
+                - { addon: external-secrets, repo: https://charts.external-secrets.io, chart: external-secrets, version: ">=0.14.0", ns: external-secrets, wave: "1" }
+  template:
+    metadata:
+      name: '{{.addon}}-{{.metadata.labels.cloud}}'
+      annotations:
+        argocd.argoproj.io/sync-wave: '{{.wave}}'
+      labels:
+        layer: platform
+        cloud: '{{.metadata.labels.cloud}}'
+    spec:
+      project: default
+      sources:
+        - repoURL: '{{.repo}}'
+          chart: '{{.chart}}'
+          targetRevision: '{{.version}}'
+          helm:
+            releaseName: '{{.addon}}'
+            ignoreMissingValueFiles: true
+            valueFiles:
+              - $values/deploy/gitops/platform/values/{{.addon}}/common.yaml
+              - $values/deploy/gitops/platform/values/{{.addon}}/{{.metadata.labels.cloud}}.yaml
+        - repoURL: https://github.com/bipro-b/multicloud-aiops.git
+          targetRevision: main
+          ref: values
+      destination:
+        server: '{{.server}}'
+        namespace: '{{.ns}}'
+      syncPolicy:
+        automated: { prune: true, selfHeal: true }
+        syncOptions: [CreateNamespace=true, ServerSideApply=true]
+        retry:
+          limit: 10
+          backoff: { duration: 15s, factor: 2, maxDuration: 5m }
+---
+# Cluster config (namespaces, ClusterIssuer, StorageClass, Karpenter NodePool) per cloud.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: platform-config
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - clusters:
+        selector:
+          matchLabels:
+            mcaiops: "true"
+  template:
+    metadata:
+      name: 'config-{{.metadata.labels.cloud}}'
+      labels: { layer: platform, cloud: '{{.metadata.labels.cloud}}' }
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/bipro-b/multicloud-aiops.git
+        targetRevision: main
+        path: 'deploy/gitops/platform/config/{{.metadata.labels.cloud}}'
+      destination:
+        server: '{{.server}}'
+      syncPolicy:
+        automated: { prune: true, selfHeal: true }
+        # CRDs (cert-manager, Karpenter) may not exist on the first pass; retry until they do.
+        syncOptions: [SkipDryRunOnMissingResource=true]
+        retry:
+          limit: 10
+          backoff: { duration: 15s, factor: 2, maxDuration: 5m }

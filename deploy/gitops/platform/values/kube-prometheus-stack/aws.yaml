@@ -1,0 +1,23 @@
+prometheus:
+  prometheusSpec:
+    externalLabels:
+      cluster: aws
+# Hub: deliver alerts to Sentinel in-cluster (no internet hop).
+alertmanager:
+  config:
+    route:
+      receiver: "null"
+      group_by: [alertname, service, cluster]
+      routes:
+        - receiver: sentinel
+          matchers: ['severity="critical"']
+    receivers:
+      - name: "null"
+      - name: sentinel
+        webhook_configs:
+          - url: http://sentinel.sentinel.svc/alerts
+            send_resolved: false
+            http_config:
+              authorization:
+                type: Bearer
+                credentials_file: /etc/alertmanager/secrets/sentinel-webhook/token

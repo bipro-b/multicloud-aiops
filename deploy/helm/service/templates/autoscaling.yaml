@@ -1,0 +1,58 @@
+{{- if and .Values.hpa.enabled .Values.keda.enabled }}
+{{- fail "enable only one of hpa / keda" }}
+{{- end }}
+{{- $kind := ternary "Rollout" "Deployment" .Values.rollout.enabled }}
+{{- $apiVersion := ternary "argoproj.io/v1alpha1" "apps/v1" .Values.rollout.enabled }}
+{{- if .Values.hpa.enabled }}
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ include "svc.name" . }}
+  labels:
+    {{- include "svc.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: {{ $apiVersion }}
+    kind: {{ $kind }}
+    name: {{ include "svc.name" . }}
+  minReplicas: {{ .Values.hpa.minReplicas }}
+  maxReplicas: {{ .Values.hpa.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ .Values.hpa.cpuUtilization }}
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      policies: [{ type: Percent, value: 100, periodSeconds: 15 }]
+    scaleDown:
+      stabilizationWindowSeconds: 120
+      policies: [{ type: Percent, value: 50, periodSeconds: 60 }]
+{{- end }}
+{{- if .Values.keda.enabled }}
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: {{ include "svc.name" . }}
+  labels:
+    {{- include "svc.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: {{ $apiVersion }}
+    kind: {{ $kind }}
+    name: {{ include "svc.name" . }}
+  minReplicaCount: {{ .Values.keda.minReplicas }}
+  maxReplicaCount: {{ .Values.keda.maxReplicas }}
+  pollingInterval: {{ .Values.keda.pollingInterval }}
+  cooldownPeriod: {{ .Values.keda.cooldownPeriod }}
+  triggers:
+    # Scale workers on queue backlog, not CPU: the signal that actually matters.
+    - type: redis
+      metadata:
+        address: {{ .Values.keda.redisAddress }}
+        listName: {{ .Values.keda.listName | quote }}
+        listLength: {{ .Values.keda.listLength | quote }}
+{{- end }}

@@ -1,0 +1,38 @@
+# Pick up ServiceMonitors/PrometheusRules from every namespace, not just this release.
+prometheus:
+  prometheusSpec:
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    retention: 3d
+    resources:
+      requests: { cpu: 200m, memory: 512Mi }
+      limits: { memory: 1536Mi }
+
+grafana:
+  defaultDashboardsTimezone: browser
+  # admin password: kubectl -n monitoring get secret kube-prometheus-stack-grafana -o jsonpath='{.data.admin-password}' | base64 -d
+
+alertmanager:
+  alertmanagerSpec:
+    secrets: [sentinel-webhook]   # mounted at /etc/alertmanager/secrets/sentinel-webhook/
+  config:
+    route:
+      receiver: "null"
+      group_by: [alertname, service, cluster]
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 4h
+      routes:
+        - receiver: sentinel
+          matchers: ['severity="critical"']
+    receivers:
+      - name: "null"
+      - name: sentinel
+        webhook_configs:
+          - url: https://sentinel.example.com/alerts   # overridden on the hub (aws.yaml)
+            send_resolved: false
+            http_config:
+              authorization:
+                type: Bearer
+                credentials_file: /etc/alertmanager/secrets/sentinel-webhook/token

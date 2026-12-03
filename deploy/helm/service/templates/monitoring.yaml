@@ -1,0 +1,55 @@
+{{- $name := include "svc.name" . }}
+{{- if .Values.serviceMonitor.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "svc.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "svc.selectorLabels" . | nindent 6 }}
+  # Copies the Rollouts hash onto every series so canary analysis can isolate canary pods.
+  podTargetLabels: [rollouts-pod-template-hash]
+  endpoints:
+    - port: {{ ternary "metrics" "http" (and (not (empty .Values.metricsPort)) (ne (int .Values.metricsPort) (int .Values.port))) }}
+      path: {{ .Values.metricsPath }}
+      interval: {{ .Values.serviceMonitor.interval }}
+{{- end }}
+{{- if .Values.prometheusRule.enabled }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ $name }}-slo
+  labels:
+    {{- include "svc.labels" . | nindent 4 }}
+spec:
+  groups:
+    - name: {{ $name }}.slo
+      rules:
+        - alert: {{ $name | title }}HighErrorRate
+          expr: |
+            sum(rate(http_requests_total{service="{{ $name }}",status=~"5.."}[2m]))
+              / sum(rate(http_requests_total{service="{{ $name }}"}[2m])) > {{ .Values.prometheusRule.errorRateThreshold }}
+          for: 2m
+          labels: { severity: critical, service: {{ $name }} }
+          annotations:
+            summary: "{{ $name }} 5xx ratio above {{ mulf .Values.prometheusRule.errorRateThreshold 100 }}%"
+        - alert: {{ $name | title }}HighLatency
+          expr: |
+            histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{service="{{ $name }}"}[5m])))
+              > {{ .Values.prometheusRule.p95LatencySeconds }}
+          for: 5m
+          labels: { severity: critical, service: {{ $name }} }
+          annotations:
+            summary: "{{ $name }} p95 latency above {{ .Values.prometheusRule.p95LatencySeconds }}s"
+        - alert: {{ $name | title }}CrashLooping
+          expr: |
+            increase(kube_pod_container_status_restarts_total{namespace="{{ .Release.Namespace }}",pod=~"{{ $name }}-.*"}[10m]) > 3
+          for: 1m
+          labels: { severity: critical, service: {{ $name }} }
+          annotations:
+            summary: "{{ $name }} pods are crash-looping"
+{{- end }}

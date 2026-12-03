@@ -1,0 +1,17 @@
+# Registers the hub's own cluster with labels so ApplicationSets target it like the spokes.
+# Spokes (GKE, AKS) are added with `make register CLOUD=gcp|azure`, which sets the same labels.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cluster-aws-hub
+  namespace: argocd
+  labels:
+    argocd.argoproj.io/secret-type: cluster
+    mcaiops: "true"
+    cloud: aws
+type: Opaque
+stringData:
+  name: aws
+  server: https://kubernetes.default.svc
+  config: |
+    { "tlsClientConfig": { "insecure": false } }

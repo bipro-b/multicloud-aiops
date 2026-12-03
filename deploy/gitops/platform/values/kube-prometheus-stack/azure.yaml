@@ -1,0 +1,4 @@
+prometheus:
+  prometheusSpec:
+    externalLabels:
+      cluster: azure   # every alert carries its cloud -> Sentinel maps it to Argo CD app <svc>-azure

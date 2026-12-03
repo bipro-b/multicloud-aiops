@@ -1,0 +1,20 @@
+{
+  "name": "@multicloud-aiops/worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/worker.js",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node src/worker.js",
+    "dev": "node --watch src/worker.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "bullmq": "^5.34.0",
+    "ioredis": "^5.4.2",
+    "pg": "^8.13.1",
+    "pino": "^9.6.0",
+    "prom-client": "^15.1.3"
+  }
+}

@@ -1,0 +1,113 @@
+# Name used for every resource and the `service` label in metrics/alerts.
+name: ""
+cloud: local
+
+image:
+  repository: ghcr.io/bipro-b/multicloud-aiops/api
+  tag: latest
+  pullPolicy: IfNotPresent
+
+replicaCount: 2
+command: []
+args: []
+
+port: 8080          # main container port (HTTP)
+metricsPort: null   # set if metrics are on a different port than `port`
+metricsPath: /metrics
+
+env: {}             # plain env: { KEY: value }
+secretEnv: []       # [{ name: DATABASE_URL, secretName: pg-app, key: uri }]
+
+resources:
+  requests: { cpu: 100m, memory: 128Mi }
+  limits: { memory: 256Mi }
+
+probes:
+  liveness: /healthz
+  readiness: /readyz
+  port: null        # defaults to metricsPort || port
+
+terminationGracePeriodSeconds: 30
+
+serviceAccount:
+  create: true
+  annotations: {}   # IRSA / GKE WI / Azure WI annotations go here
+
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile: { type: RuntimeDefault }
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities: { drop: [ALL] }
+
+nodeSelector: {}
+tolerations: []
+
+service:
+  enabled: true
+  port: 80
+
+ingress:
+  enabled: false
+  className: traefik
+  host: ""
+  clusterIssuer: letsencrypt
+  tls: true
+
+# --- Autoscaling (pick ONE of hpa / keda)
+hpa:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 10
+  cpuUtilization: 70
+
+keda:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 20
+  pollingInterval: 10
+  cooldownPeriod: 60
+  redisAddress: redis.apps.svc.cluster.local:6379
+  listName: bull:tasks:wait
+  listLength: "20"
+
+pdb:
+  enabled: true
+  maxUnavailable: 1
+
+# --- Progressive delivery (Argo Rollouts)
+rollout:
+  enabled: false
+  steps:
+    - setWeight: 20
+    - pause: { duration: 60s }
+    - setWeight: 50
+    - pause: { duration: 60s }
+  analysis:
+    enabled: true
+    prometheusAddress: http://kube-prometheus-stack-prometheus.monitoring.svc:9090
+    successRate: 0.95
+    interval: 30s
+    failureLimit: 2
+
+# --- Observability
+serviceMonitor:
+  enabled: true
+  interval: 15s
+
+prometheusRule:
+  enabled: false
+  errorRateThreshold: 0.05
+  p95LatencySeconds: 1
+
+networkPolicy:
+  enabled: true
+  # Namespaces allowed to reach this service (ingress controller + monitoring always allowed)
+  allowFromNamespaces: []
+
+# PreSync migration Job (runs before every sync, idempotent)
+migrations:
+  enabled: false
+  args: ["src/migrate.js"]

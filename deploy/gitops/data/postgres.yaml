@@ -1,0 +1,35 @@
+# CloudNativePG: the same Postgres operator on EKS, GKE and AKS. Portable HA Postgres with
+# automated failover. Creates secret `pg-app` (keys: uri, username, password, ...).
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: pg
+spec:
+  instances: 2            # primary + streaming replica, automatic failover
+  imageName: ghcr.io/cloudnative-pg/postgresql:17
+  primaryUpdateStrategy: unsupervised
+  storage:
+    size: 5Gi             # uses the cluster's default StorageClass
+  bootstrap:
+    initdb:
+      database: app
+      owner: app
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 512Mi }
+  monitoring:
+    enablePodMonitor: true
+  affinity:
+    enablePodAntiAffinity: true
+    topologyKey: kubernetes.io/hostname
+    podAntiAffinityType: preferred
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: pg-primary-guard
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      cnpg.io/cluster: pg

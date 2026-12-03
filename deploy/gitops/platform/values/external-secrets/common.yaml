@@ -1,0 +1,3 @@
+# Installed for the prod path: swap `kubectl create secret` for ExternalSecrets backed by
+# AWS Secrets Manager / GCP Secret Manager / Azure Key Vault (see docs/secrets.md).
+installCRDs: true

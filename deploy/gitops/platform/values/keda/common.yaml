@@ -1,0 +1,3 @@
+resources:
+  operator:
+    requests: { cpu: 50m, memory: 100Mi }

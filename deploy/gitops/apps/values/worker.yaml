@@ -1,0 +1,28 @@
+name: worker
+image:
+  repository: ghcr.io/bipro-b/multicloud-aiops/worker
+  tag: latest
+port: 9100   # probes + /metrics; the worker has no public API
+
+env:
+  REDIS_URL: redis://redis:6379
+  QUEUE_NAME: tasks
+  CONCURRENCY: "4"
+  SHUTDOWN_GRACE_MS: "50000"
+secretEnv:
+  - { name: DATABASE_URL, secretName: pg-app, key: uri }
+
+# Give in-flight jobs time to finish when KEDA scales in.
+terminationGracePeriodSeconds: 60
+
+resources:
+  requests: { cpu: 250m, memory: 128Mi }
+  limits: { memory: 256Mi }
+
+keda:
+  enabled: true
+  minReplicas: 1
+  maxReplicas: 20
+  listName: bull:tasks:wait
+  listLength: "20"
+  redisAddress: redis.apps.svc.cluster.local:6379

@@ -1,0 +1,6 @@
+cloud: azure
+ingress:
+  host: api.azure.example.com
+# Allow scheduling on the AKS Spot pool (taint added by AKS).
+tolerations:
+  - { key: kubernetes.azure.com/scalesetpriority, operator: Equal, value: spot, effect: NoSchedule }

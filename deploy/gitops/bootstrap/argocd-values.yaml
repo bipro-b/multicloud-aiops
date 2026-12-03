@@ -1,0 +1,32 @@
+# Argo CD on the hub (EKS). Installed once by `make argocd`.
+configs:
+  params:
+    server.insecure: true           # TLS terminated at Traefik; in-cluster calls use plain HTTP
+  cm:
+    # Least-privilege API account for Sentinel (token: argocd account generate-token --account sentinel)
+    accounts.sentinel: apiKey
+    resource.customizations.ignoreDifferences.admissionregistration.k8s.io_MutatingWebhookConfiguration: |
+      jqPathExpressions:
+        - '.webhooks[]?.clientConfig.caBundle'
+  rbac:
+    policy.csv: |
+      p, role:sentinel, applications, get, */*, allow
+      p, role:sentinel, applications, action/argoproj.io/Rollout/abort, */*, allow
+      p, role:sentinel, applications, action/argoproj.io/Rollout/restart, */*, allow
+      p, role:sentinel, applications, action/apps/Deployment/restart, */*, allow
+      g, sentinel, role:sentinel
+
+controller:
+  metrics:
+    enabled: true
+    serviceMonitor: { enabled: false }  # flip to true after kube-prometheus-stack is up
+
+redis-ha:
+  enabled: false
+
+server:
+  replicas: 1
+repoServer:
+  replicas: 1
+applicationSet:
+  replicas: 1

@@ -1,0 +1,25 @@
+# Traefik as the ingress controller on all clouds (ingress-nginx is retired upstream).
+ingressClass:
+  enabled: true
+  isDefaultClass: true
+  name: traefik
+providers:
+  kubernetesIngress:
+    publishedService:
+      enabled: true
+  kubernetesGateway:
+    enabled: true          # Gateway API ready when you want to migrate off Ingress
+service:
+  type: LoadBalancer
+deployment:
+  replicas: 2
+podDisruptionBudget:
+  enabled: true
+  maxUnavailable: 1
+metrics:
+  prometheus:
+    serviceMonitor:
+      enabled: true
+resources:
+  requests: { cpu: 100m, memory: 64Mi }
+  limits: { memory: 256Mi }

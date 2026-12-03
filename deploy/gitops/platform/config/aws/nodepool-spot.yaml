@@ -1,0 +1,33 @@
+# EKS Auto Mode (managed Karpenter): a Spot-first pool with consolidation.
+# Pods land here by default because it has a higher weight than the built-in general-purpose pool.
+apiVersion: karpenter.sh/v1
+kind: NodePool
+metadata:
+  name: spot-first
+spec:
+  weight: 50
+  template:
+    spec:
+      nodeClassRef:
+        group: eks.amazonaws.com
+        kind: NodeClass
+        name: default
+      requirements:
+        - key: karpenter.sh/capacity-type
+          operator: In
+          values: ["spot", "on-demand"]   # falls back to on-demand if Spot is unavailable
+        - key: eks.amazonaws.com/instance-category
+          operator: In
+          values: ["c", "m", "t"]
+        - key: eks.amazonaws.com/instance-cpu
+          operator: In
+          values: ["2", "4"]
+        - key: kubernetes.io/arch
+          operator: In
+          values: ["amd64"]
+      expireAfter: 168h
+  disruption:
+    consolidationPolicy: WhenEmptyOrUnderutilized
+    consolidateAfter: 1m
+  limits:
+    cpu: "16"

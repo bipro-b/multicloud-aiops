@@ -1,0 +1,38 @@
+# Common values for `api` on every cluster. CI bumps image.tag on every merge to main.
+name: api
+image:
+  repository: ghcr.io/bipro-b/multicloud-aiops/api
+  tag: latest
+port: 8080
+
+env:
+  REDIS_URL: redis://redis:6379
+  QUEUE_NAME: tasks
+  LOG_LEVEL: info
+  # Chaos knobs for the "bad deploy" demo. Set CHAOS_ERROR_RATE: "0.3" -> canary aborts automatically.
+  CHAOS_ERROR_RATE: "0"
+  CHAOS_LATENCY_MS: "0"
+secretEnv:
+  - { name: DATABASE_URL, secretName: pg-app, key: uri }   # created by CloudNativePG
+
+resources:
+  requests: { cpu: 200m, memory: 128Mi }
+  limits: { memory: 256Mi }
+
+hpa:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 10
+  cpuUtilization: 70
+
+rollout:
+  enabled: true
+
+prometheusRule:
+  enabled: true
+
+migrations:
+  enabled: true
+
+ingress:
+  enabled: true

@@ -1,0 +1,3 @@
+cloud: aws
+ingress:
+  host: api.aws.example.com

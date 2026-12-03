@@ -1,0 +1,25 @@
+{{- if and .Values.rollout.enabled .Values.rollout.analysis.enabled }}
+{{- $name := include "svc.name" . }}
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: {{ $name }}-success-rate
+  labels:
+    {{- include "svc.labels" . | nindent 4 }}
+spec:
+  args:
+    - name: canary-hash
+  metrics:
+    - name: success-rate
+      interval: {{ .Values.rollout.analysis.interval }}
+      failureLimit: {{ .Values.rollout.analysis.failureLimit }}
+      # NaN = no canary traffic yet -> treat as pass; real traffic must stay above threshold.
+      successCondition: "isNaN(result[0]) || result[0] >= {{ .Values.rollout.analysis.successRate }}"
+      provider:
+        prometheus:
+          address: {{ .Values.rollout.analysis.prometheusAddress }}
+          query: |
+            sum(rate(http_requests_total{service="{{ $name }}",status!~"5..",rollouts_pod_template_hash="{{ "{{" }}args.canary-hash{{ "}}" }}"}[2m]))
+            /
+            sum(rate(http_requests_total{service="{{ $name }}",rollouts_pod_template_hash="{{ "{{" }}args.canary-hash{{ "}}" }}"}[2m]))
+{{- end }}

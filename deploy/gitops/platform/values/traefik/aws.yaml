@@ -1,0 +1,6 @@
+# EKS Auto Mode provisions an NLB only for Services with this loadBalancerClass.
+service:
+  spec:
+    loadBalancerClass: eks.amazonaws.com/nlb
+  annotations:
+    service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing

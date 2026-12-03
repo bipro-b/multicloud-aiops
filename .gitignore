@@ -1,0 +1,134 @@
+# =========================================================
+# Secrets & credentials — NEVER commit these
+# =========================================================
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.csr
+id_rsa*
+id_ed25519*
+*.gpg
+*.asc
+secrets/
+*secret*.yaml
+*secret*.yml
+!**/sealed-secret*.yaml
+credentials
+credentials.json
+*-credentials.json
+service-account*.json
+*-sa-key.json
+gcp-key*.json
+.aws/
+.azure/
+.gcloud/
+kubeconfig
+*.kubeconfig
+.kube/
+.npmrc
+.pypirc
+.netrc
+
+# =========================================================
+# Terraform
+# =========================================================
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfstate.backup
+crash.log
+crash.*.log
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+backend.hcl
+*.backend.hcl
+!*.hcl.example
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+tfplan
+*.tfplan
+plan.txt
+.terraform.lock.hcl.bak
+# NOTE: .terraform.lock.hcl is intentionally committed (pins provider versions)
+
+# =========================================================
+# Node.js
+# =========================================================
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnpm-store/
+dist/
+build/
+coverage/
+.nyc_output/
+*.tsbuildinfo
+
+# =========================================================
+# Python
+# =========================================================
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+.venv/
+venv/
+env/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# =========================================================
+# Helm / Kubernetes
+# =========================================================
+deploy/helm/**/charts/*.tgz
+*.tgz
+
+# =========================================================
+# Load testing / outputs
+# =========================================================
+load/results/
+*.k6.json
+summary.json
+
+# =========================================================
+# Logs & temp
+# =========================================================
+logs/
+*.log
+tmp/
+temp/
+*.tmp
+*.bak
+*.swp
+
+# =========================================================
+# OS / Editor
+# =========================================================
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.code-workspace
+
+# =========================================================
+# Claude Code local settings
+# =========================================================
+.claude/settings.local.json

@@ -1,0 +1,116 @@
+# Data layer (Postgres via CloudNativePG + Redis) on every cluster.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: data
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - clusters:
+        selector:
+          matchLabels:
+            mcaiops: "true"
+  template:
+    metadata:
+      name: 'data-{{.metadata.labels.cloud}}'
+      labels: { layer: data, cloud: '{{.metadata.labels.cloud}}' }
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/bipro-b/multicloud-aiops.git
+        targetRevision: main
+        path: deploy/gitops/data
+      destination:
+        server: '{{.server}}'
+        namespace: apps
+      syncPolicy:
+        automated: { prune: false, selfHeal: true }   # never auto-prune stateful data
+        syncOptions: [CreateNamespace=true, SkipDryRunOnMissingResource=true]
+        retry:
+          limit: 10
+          backoff: { duration: 15s, factor: 2, maxDuration: 5m }
+---
+# App services: clusters x services. Names follow `<service>-<cloud>`; Sentinel relies on this.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: apps
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - matrix:
+        generators:
+          - clusters:
+              selector:
+                matchLabels:
+                  mcaiops: "true"
+          - list:
+              elements:
+                - { svc: api }
+                - { svc: worker }
+  template:
+    metadata:
+      name: '{{.svc}}-{{.metadata.labels.cloud}}'
+      labels: { layer: apps, cloud: '{{.metadata.labels.cloud}}', svc: '{{.svc}}' }
+    spec:
+      project: default
+      sources:
+        - repoURL: https://github.com/bipro-b/multicloud-aiops.git
+          targetRevision: main
+          path: deploy/helm/service
+          helm:
+            releaseName: '{{.svc}}'
+            ignoreMissingValueFiles: true
+            valueFiles:
+              - $values/deploy/gitops/apps/values/{{.svc}}.yaml
+              - $values/deploy/gitops/apps/values/{{.svc}}-{{.metadata.labels.cloud}}.yaml
+        - repoURL: https://github.com/bipro-b/multicloud-aiops.git
+          targetRevision: main
+          ref: values
+      destination:
+        server: '{{.server}}'
+        namespace: apps
+      syncPolicy:
+        automated: { prune: true, selfHeal: true }   # selfHeal = drift is reverted automatically
+        syncOptions: [CreateNamespace=true, SkipDryRunOnMissingResource=true]
+        retry:
+          limit: 10
+          backoff: { duration: 15s, factor: 2, maxDuration: 5m }
+      # HPA/KEDA own replica counts; don't fight them.
+      ignoreDifferences:
+        - group: argoproj.io
+          kind: Rollout
+          jsonPointers: [/spec/replicas]
+        - group: apps
+          kind: Deployment
+          jsonPointers: [/spec/replicas]
+---
+# Sentinel: hub only.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: sentinel
+  namespace: argocd
+  labels: { layer: aiops }
+spec:
+  project: default
+  sources:
+    - repoURL: https://github.com/bipro-b/multicloud-aiops.git
+      targetRevision: main
+      path: deploy/helm/service
+      helm:
+        releaseName: sentinel
+        valueFiles: [$values/deploy/gitops/apps/values/sentinel.yaml]
+    - repoURL: https://github.com/bipro-b/multicloud-aiops.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: sentinel
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [CreateNamespace=true, SkipDryRunOnMissingResource=true]
